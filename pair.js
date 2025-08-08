@@ -1,40 +1,141 @@
 const PastebinAPI = require('pastebin-js');
-const pastebin = new PastebinAPI('EMWTMkQAVfJa9kM-MRUrxd5Oku1U7pgL');
-const { makeid } = require('./id');
+const pastebin = new PastebinAPI('EMWTMkQAVfJa9kM-MRUrxd5Oku1U7pgL'); // Your Pastebin API Key
+const { makeid } = require('./id'); // Assuming you have this helper file
 const express = require('express');
 const fs = require('fs');
 let router = express.Router();
 const pino = require('pino');
 const {
-    default: Mbuvi_Tech,
+    default: makeWASocket,
     useMultiFileAuthState,
     delay,
     makeCacheableSignalKeyStore,
     Browsers
 } = require('@whiskeysockets/baileys');
 
-function removeFile(FilePath) {
-    if (!fs.existsSync(FilePath)) return false;
-    fs.rmSync(FilePath, { recursive: true, force: true });
+// Helper function to safely remove a directory
+function removeFile(directoryPath) {
+    // FIX: Corrected from fs.existsExists to fs.existsSync
+    if (fs.existsSync(directoryPath)) {
+        fs.rmSync(directoryPath, { recursive: true, force: true });
+    }
 }
 
 router.get('/', async (req, res) => {
     const id = makeid();
     let num = req.query.number;
-    
-    async function Mbuvi_MD_PAIR_CODE() {
-        const { state, saveCreds } = await useMultiFileAuthState('./temp/' + id);
+
+    async function startPairingProcess() {
+        const sessionPath = './temp/' + id;
+        const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+        
         try {
-            let Pair_Code_By_Mbuvi_Tech = Mbuvi_Tech({
+            let sessionSocket = makeWASocket({
                 auth: {
                     creds: state.creds,
                     keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'fatal' }).child({ level: 'fatal' })),
                 },
                 printQRInTerminal: false,
                 logger: pino({ level: 'fatal' }).child({ level: 'fatal' }),
-                browser: Browsers.macOS('Chrome')
+                browser: Browsers.macOS('Chrome') // Using a common browser type
             });
 
+            if (!sessionSocket.authState.creds.registered) {
+                await delay(1500);
+                if (num) {
+                    num = num.replace(/[^0-9]/g, ''); // Sanitize the number
+                    const code = await sessionSocket.requestPairingCode(num);
+                    if (!res.headersSent) {
+                        // Send back the pairing code to the frontend
+                        res.send({ code: code?.match(/.{1,4}/g)?.join('-') || code });
+                    }
+                }
+            }
+
+            sessionSocket.ev.on('creds.update', saveCreds);
+
+            sessionSocket.ev.on('connection.update', async (update) => {
+                const { connection, lastDisconnect } = update;
+
+                if (connection === 'open') {
+                    await delay(5000); // Wait for connection to be fully stable
+                    
+                    const credsData = fs.readFileSync(`${sessionPath}/creds.json`);
+                    const base64Auth = Buffer.from(credsData).toString('base64');
+
+                    try {
+                        const pasteUrl = await pastebin.createPaste({
+                            text: base64Auth,
+                            title: 'EF-PRIME-MD ULTRA Session',
+                            format: 'text', // Use text format for base64
+                            privacy: 1,      // 1 = unlisted
+                            expiration: 'N'  // N = Never
+                        });
+                        
+                        const pasteId = pasteUrl.split('/').pop();
+                        const sessionId = `EF-PRIME-MD_${pasteId}`;
+
+                        // --- NEW TWO-MESSAGE SYSTEM FOR EASY COPYING ---
+
+                        // 1. Send the Session ID by itself for a clean copy
+                        await sessionSocket.sendMessage(sessionSocket.user.id, { text: sessionId });
+
+                        // 2. Send the detailed, branded instructional message
+                        const instructionsMessage = `
+> ✅ *Authentication Successful!*
+
+> Welcome to the future of WhatsApp automation.
+
+    *EF-PRIME-MD ULTRA*       
+
+
+> Your personal Session ID has been sent above.
+> Copy it and paste it into your bot's environment variables.
+
+> *Get Started:*
+> • *SESSION_ID:* \`${sessionId}\`
+> • *Developer:* FRANKKAUMBADEV
+
+> *Community & Support:*
+> • *WhatsApp Channel:*
+> https://whatsapp.com/channel/0029VbBMv2IDeON5eOz38p1M
+
+> ⚠️ *Security Warning:*
+> Treat your Session ID like a password.
+> *NEVER* share it with anyone.
+
+> ✨ *Enjoy the ultimate experience.*`;
+
+                        await sessionSocket.sendMessage(sessionSocket.user.id, { text: instructionsMessage });
+
+                    } catch (error) {
+                        console.error('Failed to upload session to Pastebin:', error);
+                        // Fallback message if Pastebin fails
+                        await sessionSocket.sendMessage(sessionSocket.user.id, { text: `Pastebin upload failed. Please contact the developer. Raw session data: \n\n${base64Auth}` });
+                    }
+
+                    await delay(100);
+                    await sessionSocket.ws.close();
+                    return removeFile(sessionPath);
+
+                } else if (connection === 'close' && lastDisconnect?.error?.output?.statusCode !== 401) {
+                    await delay(10000);
+                    startPairingProcess(); // Retry connection
+                }
+            });
+        } catch (err) {
+            console.error('An unexpected error occurred:', err);
+            removeFile(sessionPath);
+            if (!res.headersSent) {
+                res.status(500).send({ code: 'Service Unavailable' });
+            }
+        }
+    }
+    
+    return await startPairingProcess();
+});
+
+module.exports = router;
             if (!Pair_Code_By_Mbuvi_Tech.authState.creds.registered) {
                 await delay(1500);
                 num = num.replace(/[^0-9]/g, '');
@@ -55,38 +156,7 @@ router.get('/', async (req, res) => {
                     let session = await Pair_Code_By_Mbuvi_Tech.sendMessage(Pair_Code_By_Mbuvi_Tech.user.id, { text: 'trashcore~' + b64data });
 
                     let Mbuvi_MD_TEXT = `
-        
-╔════════════════════◇
-║『 SESSION CONNECTED』
-║ ✨VolTah-XMD🔷
-║ ✨Giddy Tennor 🔷
-╚════════════════════╝
-
-
----
-
-╔════════════════════◇
-║『 YOU'VE CHOSEN VolTah XMD 』
-║ -Set the session ID in Heroku:
-║ - SESSION_ID: 
-╚════════════════════╝
-╔════════════════════◇
-║ 『••• _V𝗶𝘀𝗶𝘁 𝗙𝗼𝗿_H𝗲𝗹𝗽 •••』
-║❍ 𝐘𝐨𝐮𝐭𝐮𝐛𝐞: youtube.com/@giddynokia
-║❍ 𝐎𝐰𝐧𝐞𝐫: 254756182478
-║❍ 𝐑𝐞𝐩𝐨: https://github.com/Tennor-modz/Bellah-Xmd 
-║❍ 𝐖𝐚𝐆𝗿𝐨𝐮𝐩: https://chat.whatsapp.com/CzFlFQrkdzxFw0pxCBYM7H
-║❍ 𝐖𝐚𝐂𝐡𝐚𝐧𝐧𝐞𝐥: https://whatsapp.com/channel/0029VaPZWbY1iUxVVRIIOm0D
-║❍ 𝐈𝐧𝐬𝐭𝐚𝐠𝐫𝐚𝐦: _https://www.instagram.com/giddy_tennor_?igsh=YzZ0NDRoaXFxM2Zk
-║ ☬ ☬ ☬ ☬
-╚═════════════════════╝
-𒂀 Enjoy VolTah MD
-
-
----
-
-Don't Forget To Give Star⭐ To My Repo
-______________________________`;
+        Thank you for choosing EF-PRIME-MD ULTRA`;
 
                     await Pair_Code_By_Mbuvi_Tech.sendMessage(Pair_Code_By_Mbuvi_Tech.user.id, { text: Toxic_MD_TEXT }, { quoted: session });
 
